@@ -101,7 +101,7 @@ def fidelity(rho_psi_1: ndarray, rho_psi_2: ndarray):
         assert np.isclose(np.linalg.trace(rho_psi_2), 1)
 
     if rho_psi_1.ndim == 1 and rho_psi_2.ndim == 1:  # <psi1|rho2|psi1>
-        return np.abs(rho_psi_1 @ rho_psi_2) ** 2
+        return np.abs(rho_psi_1 @ rho_psi_2.conj()) ** 2
     elif rho_psi_1.ndim == 1 and rho_psi_2.ndim == 2:  # <psi1|rho2|psi1>
         return np.real(np.einsum("i,ij,j->", rho_psi_1.conj(), rho_psi_2, rho_psi_1))
     elif rho_psi_1.ndim == 2 and rho_psi_2.ndim == 1:  # <psi2|rho1|psi2>
