@@ -16,11 +16,11 @@ SPIN_CR = np.array([[0, 1], [0, 0]])  # spin raising
 SPIN_AN = np.transpose(SPIN_CR)  # spin lowering
 
 
-# Some special fuctions
+# Some special functions
 def put_paulis_on_pos(pauli_str: list[int], ind_list: list[int], q_num: int):
     """Generates 'q_num'-qubit Pauli string with Pauli operators taken from
     'pauli_str' and put on corresponding positions from 'ind_list'.
-    For expample for (pauli_str=[3,2,1], ind_list=[0,3,4], q_num=5)
+    For example for (pauli_str=[3,2,1], ind_list=[0,3,4], q_num=5)
     the function returns ZIIYX operator.
     """
     assert len(pauli_str) == len(ind_list)
@@ -53,7 +53,7 @@ def hermitian_check(H: ndarray):
 
 
 def densmatr_check(rho: ndarray, need_normalization: bool = True):
-    """Checks whether a given matrix 'rho' is a fair dansity matrix"""
+    """Checks whether a given matrix 'rho' is a fair density matrix"""
     hermitian_check(rho)
     eigvals = np.linalg.eigh(rho)[0]
     assert np.isclose(np.min(eigvals), 0) or np.min(eigvals) > 0
@@ -64,7 +64,7 @@ def densmatr_check(rho: ndarray, need_normalization: bool = True):
 def plogp(p: float, base: int = 2):
     """Makes calculation of p * log_base(p) for entropy functions
     avoiding possible numerical errors related to p near 0"""
-    if np.isclose(p, 0):
+    if -1e-8 <= p <= 0:
         return 0
     elif p > 0:
         return p * np.log2(p) / np.log2(base)
@@ -73,7 +73,7 @@ def plogp(p: float, base: int = 2):
 
 
 def vnentropy(rho: ndarray, base: int = 2):
-    """Calculates von Neuman entropy of a given density matrix 'rho'"""
+    """Calculates von Neumann entropy of a given density matrix 'rho'"""
     densmatr_check(rho)
     eigs, _ = np.linalg.eigh(rho)
     entropy = 0
@@ -83,10 +83,12 @@ def vnentropy(rho: ndarray, base: int = 2):
 
 
 def sqrtm_(M: ndarray):
-    """Self-made matrix sqrt function to avoid erros"""
+    """Self-made matrix sqrt function to avoid errors"""
     hermitian_check(M)
     E, U = np.linalg.eigh(M)
-    return U @ np.diag(np.sqrt(np.abs(E))) @ U.conj().transpose()
+    if E.min() < -1e-8:
+        raise ValueError("Expected a positive semidefinite matrix")
+    return U @ np.diag(np.sqrt(np.maximum(E, 0))) @ U.conj().transpose()
 
 
 def fidelity(rho_psi_1: ndarray, rho_psi_2: ndarray):
@@ -107,7 +109,9 @@ def fidelity(rho_psi_1: ndarray, rho_psi_2: ndarray):
     elif rho_psi_1.ndim == 2 and rho_psi_2.ndim == 1:  # <psi2|rho1|psi2>
         return np.real(np.einsum("i,ij,j->", rho_psi_2.conj(), rho_psi_1, rho_psi_2))
     elif rho_psi_1.ndim == 2 and rho_psi_2.ndim == 2:  # <psi2|rho1|psi2>
-        return (np.real(np.trace(sqrtm_(rho_psi_1) @ sqrtm_(rho_psi_2)))) ** 2
+        # Squared Uhlmann fidelity uses the trace norm of the product.
+        product = sqrtm_(rho_psi_1) @ sqrtm_(rho_psi_2)
+        return np.linalg.svd(product, compute_uv=False).sum() ** 2
 
 
 def get_reduced_densmatr(psi_rho: ndarray, ind_list: list[int], n: int, dim: int = 2):
@@ -143,9 +147,9 @@ def get_reduced_densmatr(psi_rho: ndarray, ind_list: list[int], n: int, dim: int
 
 
 def mutinfo(psi_rho, i, j, n, dim=2):
-    rho_AB = get_reduced_densmatr(psi_rho, [i, j], n)
-    rho_A = get_reduced_densmatr(rho_AB, [0], 2)
-    rho_B = get_reduced_densmatr(rho_AB, [1], 2)
+    rho_AB = get_reduced_densmatr(psi_rho, [i, j], n, dim)
+    rho_A = get_reduced_densmatr(rho_AB, [0], 2, dim)
+    rho_B = get_reduced_densmatr(rho_AB, [1], 2, dim)
     return (
         vnentropy(rho_A, base=dim)
         + vnentropy(rho_B, base=dim)
@@ -171,6 +175,6 @@ def rho_thermal(hmlt: ndarray, beta: float = 1.0):
 
 
 def anticom(A: ndarray, B: ndarray):
-    """Standard anicommutator of A and B"""
+    """Standard anticommutator of A and B"""
     assert A.shape == B.shape and A.shape[0] == A.shape[1], A.ndim == 2
     return A @ B + B @ A
