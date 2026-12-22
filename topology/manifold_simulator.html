@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Муравей • Лаборатория топологии</title>
+<title>Симулятор многообразий</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#233e35;font:15px system-ui;overflow:hidden;background:#aed18b}canvas{display:block;touch-action:none}
 header,footer,aside{position:fixed;display:flex;align-items:center;gap:12px;background:#fffcedf7;border:1px solid #fff9;border-radius:20px;box-shadow:0 5px 20px #25402224;padding:12px}
@@ -27,7 +27,7 @@ nav button{box-shadow:0 4px 14px #25402236;border:2px solid #fffced;border-radiu
 </style>
 <canvas></canvas>
 <header><svg width="48" height="48" viewBox="0 0 48 48"><rect width="48" height="48" rx="15" fill="#215a48"/><g fill="none" stroke="#f6e8ac" stroke-width="1.6" transform="rotate(-30 24 24)"><ellipse cx="24" cy="24" rx="19" ry="12"/><ellipse cx="24" cy="24" rx="9" ry="4"/><ellipse cx="10" cy="24" rx="4" ry="8"/><ellipse cx="38" cy="24" rx="4" ry="8"/></g></svg>
-<div><small>Лаборатория топологии</small><select aria-label="Поверхность"><option>Плоскость</option><option>Цилиндр</option><option selected>Плоский тор</option><option>Лента Мёбиуса</option><option>Бутылка Клейна</option><option>Проективная плоскость</option><option>Сфера</option></select><strong hidden>Неизвестный мир</strong></div></header>
+<div><small>Текущая топология:</small><select aria-label="Поверхность"><option>Плоскость</option><option>Цилиндр</option><option selected>Плоский тор</option><option>Лента Мёбиуса</option><option>Бутылка Клейна</option><option>Проективная плоскость</option><option>Сфера</option></select><strong hidden>Неизвестный мир</strong></div></header>
 <nav><button id="quiz" class="active">Угадай поверхность</button><button id="leave" hidden>Выйти</button></nav>
 <dialog><h2>Где вы?</h2><section></section><p></p><button id="back">Продолжить поиск</button><button id="next" class="active" hidden>Следующий мир</button></dialog>
 <aside><small>Путь</small><b>0,0 м</b></aside>
@@ -75,7 +75,7 @@ const englishHints=[
 'Every geodesic returns you to the start with a reflection. A second lap restores orientation.',
 'All geodesics are great circles. Halfway around you reach the opposite point. A full lap restores your starting position and orientation.']
 const labels={
- 'header small':'Topology Lab','#leave':'Exit','#next':'Next world','aside small':'Distance',
+ 'header small':'Current topology:','#leave':'Exit','#next':'Next world','aside small':'Distance',
  'footer em':'Move','#trail':'Thread','#flag':'⚑ Flag','#clearAll':'Clear','#home':'↺ Restart',
  '#about':'About the author','#creditsTitle':'About the author','#credits dt':'Concept by',
  '#credits dd':'Evgeniy Kiktenko','#credits dt:last-of-type':'Built with','#credits button':'Close'}
@@ -94,7 +94,7 @@ function quizText(){
 }
 function language(){
  document.documentElement.lang=en?'en':'ru'
- document.title=en?'Ant • Topology Lab':'Муравей • Лаборатория топологии'
+ document.title=en?'Manifold Simulator':'Симулятор многообразий'
  menu.setAttribute('aria-label',en?'Surface':'Поверхность')
  get('#lang').setAttribute('aria-label',en?'Переключить на русский':'Switch to English')
  get('#lang').innerHTML=en?'<b>EN</b> / RU':'<b>RU</b> / EN'
