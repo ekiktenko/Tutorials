@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Муравей • Лаборатория топологии</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#233e35;font:15px system-ui;overflow:hidden;background:#aed18b}canvas{display:block;touch-action:none}
+header,footer,aside{position:fixed;display:flex;align-items:center;gap:12px;background:#fffcedf7;border:1px solid #fff9;border-radius:20px;box-shadow:0 5px 20px #25402224;padding:12px}
+header{left:20px;top:20px}aside{right:20px;top:20px;padding:14px 20px;font-variant-numeric:tabular-nums}
+footer{bottom:20px;left:50%;transform:translateX(-50%);white-space:nowrap}
+small{display:block;text-transform:uppercase;letter-spacing:1.6px;font-size:10px;font-weight:750;color:#617564;margin:0 5px}
+select,button{font:600 15px system-ui;color:inherit;cursor:pointer;border:none;background:transparent}
+select{font-size:21px}button{border-radius:12px;padding:11px;background:#e8eddb}button:hover{filter:brightness(.94)}button.active{background:#215a48;color:white}
+kbd{font:600 13px monospace;border:1px solid #bac6ae;border-bottom-width:3px;padding:4px;border-radius:6px}span{padding:0 6px}
+@media(max-width:740px){span,aside{display:none}header{top:8px;left:8px}footer{gap:4px;padding:6px;bottom:8px}button{font-size:12px;padding:10px 6px}}
+dialog{border:none;border-radius:20px;padding:24px;color:inherit;background:#fffced;width:min(440px,94vw)}dialog::backdrop{background:#17392866}section{display:grid;grid-template-columns:1fr 1fr;gap:8px}h2{margin-top:0}p{line-height:1.5}strong{padding:5px}
+@media(max-width:740px){header{flex-wrap:wrap;gap:5px;max-width:96vw}header svg{display:none}select{font-size:16px}}
+nav{position:fixed;top:20px;left:50%;transform:translateX(-50%);display:flex;gap:8px;white-space:nowrap}
+nav button{box-shadow:0 4px 14px #25402236;border:2px solid #fffced;border-radius:24px;padding:12px 18px}
+#quiz{display:flex;align-items:center;gap:10px}
+#quiz::before{content:"?";display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffe69a;color:#214c3c;font:bold 16px system-ui}
+@media(max-width:980px){nav{left:20px;top:112px;transform:none}}
+@media(max-width:740px){nav{left:8px;top:84px}nav button{padding:8px 14px}}
+.tools{--inset:20px;--bottom:20px}#lang{left:var(--inset)}#about{right:var(--inset)}.tools button{position:fixed;bottom:var(--bottom);background:#fffcedf7;box-shadow:0 4px 14px #25402224}
+#credits dt{color:#617564;font-size:13px}
+#credits dd{margin:3px 0 18px;font-size:19px;font-weight:600}
+@media(max-width:1080px){.tools{--bottom:92px;--inset:12px}}
+@media(max-width:740px){.tools{--bottom:66px}.tools button{padding:9px 12px}}
+</style>
+<canvas></canvas>
+<header><svg width="48" height="48" viewBox="0 0 48 48"><rect width="48" height="48" rx="15" fill="#215a48"/><g fill="none" stroke="#f6e8ac" stroke-width="1.6" transform="rotate(-30 24 24)"><ellipse cx="24" cy="24" rx="19" ry="12"/><ellipse cx="24" cy="24" rx="9" ry="4"/><ellipse cx="10" cy="24" rx="4" ry="8"/><ellipse cx="38" cy="24" rx="4" ry="8"/></g></svg>
+<div><small>Лаборатория топологии</small><select aria-label="Поверхность"><option>Плоскость</option><option>Цилиндр</option><option selected>Плоский тор</option><option>Лента Мёбиуса</option><option>Бутылка Клейна</option><option>Проективная плоскость</option><option>Сфера</option></select><strong hidden>Неизвестный мир</strong></div></header>
+<nav><button id="quiz" class="active">Угадай поверхность</button><button id="leave" hidden>Выйти</button></nav>
+<dialog><h2>Где вы?</h2><section></section><p></p><button id="back">Продолжить поиск</button><button id="next" class="active" hidden>Следующий мир</button></dialog>
+<aside><small>Путь</small><b>0,0 м</b></aside>
+<footer><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> &nbsp; <em style="font-style:normal">Ходьба</em></span><button id="trail">Нить</button><button id="flag">⚑ Флажок</button><button id="clearAll">Очистить</button><button id="home">↺ Заново</button></footer>
+<div class="tools"><button id="lang" aria-label="Switch to English">RU / EN</button><button id="about" aria-haspopup="dialog" aria-controls="credits">Об авторе</button></div>
+<dialog id="credits" aria-labelledby="creditsTitle">
+<h2 id="creditsTitle">Об авторе</h2>
+<dl>
+<dt>Автор концепции</dt><dd>Евгений Киктенко</dd>
+<dt>Инструмент реализации</dt><dd>ChatGPT (Codex)</dd>
+</dl>
+<form method="dialog"><button class="active">Закрыть</button></form>
+</dialog>
+<script>
+const canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),menu=document.querySelector('select'),meter=document.querySelector('b')
+let w,h,z,x,y,mode,distance,angle,marks,lines,last,down={},pointer=null,thread=true
+const [trail,flag,clearAll,home]=document.querySelectorAll('footer button')
+const W=2400,H=1600,ink='#322a2b'
+function resize(){
+ let d=devicePixelRatio;w=innerWidth;h=innerHeight;z=Math.min(1,w/650,1850/w,1250/h)
+ canvas.width=w*d;canvas.height=h*d;canvas.style.width=w+'px';canvas.style.height=h+'px';c.setTransform(d,0,0,d,0,0)
+}
+onresize=()=>{resize();draw()};resize()
+function clearMarks(){marks=[];lines=[];last=null}
+const get=q=>document.querySelector(q),quiz=get('#quiz'),leave=get('#leave'),dialog=get('dialog'),answers=get('section'),next=get('#next'),back=get('#back')
+const credits=get('#credits')
+get('#about').onclick=()=>{down={};pointer=null;credits.showModal()}
+let guessing=false,solved=false,score=0,rounds=0,pose
+const hints=[
+'Оба направления неограниченны. Повторяющихся копий флажка нет.',
+'По горизонтали вы возвращаетесь без отражения. По вертикали можно идти бесконечно.',
+'По обеим осям вы возвращаетесь без отражения.',
+'Горизонтальный обход отражает мир. По вертикали есть край.',
+'Горизонтальный обход отражает мир, вертикальный возвращает вас без отражения. Края нет.',
+'Любая прямая прогулка по геодезической возвращает вас к старту с отражением. Второй круг восстанавливает ориентацию.',
+'На сфере все геодезические — большие круги. На полпути вы попадаете в противоположную точку, а после полного круга возвращаетесь без отражения.']
+let en=false,correct=false
+try{en=localStorage.getItem('topology.language')==='en'}catch{}
+const englishHints=[
+'Both directions extend indefinitely. Your flag never repeats.',
+'Go horizontally to return without a reflection. Vertical travel is unbounded.',
+'Travel along either axis to return without a reflection.',
+'A horizontal loop mirrors the world. Travel vertically to reach the edge.',
+'A horizontal loop mirrors the world. A vertical loop preserves orientation. There is no edge.',
+'Every geodesic returns you to the start with a reflection. A second lap restores orientation.',
+'All geodesics are great circles. Halfway around you reach the opposite point. A full lap restores your starting position and orientation.']
+const labels={
+ 'header small':'Topology Lab','#leave':'Exit','#next':'Next world','aside small':'Distance',
+ 'footer em':'Move','#trail':'Thread','#flag':'⚑ Flag','#clearAll':'Clear','#home':'↺ Restart',
+ '#about':'About the author','#creditsTitle':'About the author','#credits dt':'Concept by',
+ '#credits dd':'Evgeniy Kiktenko','#credits dt:last-of-type':'Built with','#credits button':'Close'}
+const translations=Object.entries(labels).map(([selector,text])=>[get(selector),text])
+const names=['Plane','Cylinder','Flat torus','Möbius strip','Klein bottle','Projective plane','Sphere']
+Array.from(menu.options).forEach((option,i)=>translations.push([option,names[i]]))
+for(const row of translations)row.push(row[0].textContent)
+function quizText(){
+ const name=menu.options[mode].text
+ quiz.textContent=!guessing?(en?'Guess the surface':'Угадай поверхность'):solved?(en?'Result':'Итог'):(en?'Answer':'Ответить')
+ get('strong').textContent=solved?name:(en?'Unknown world':'Неизвестный мир')
+ get('h2').textContent=solved?((correct?(en?'Correct! ':'Верно! '):(en?'Answer — ':'Это — '))+name):(en?'Which surface is this?':'Какая это поверхность?')
+ get('p').textContent=(solved?(en?englishHints:hints)[mode]+' ':'')+(en?'Score — ':'Счёт — ')+score+' / '+rounds
+ back.textContent=solved?(en?'Explore':'Осмотреть мир'):(en?'Keep exploring':'Продолжить поиск')
+ Array.from(answers.children).forEach((btn,i)=>btn.textContent=menu.options[i].text)
+}
+function language(){
+ document.documentElement.lang=en?'en':'ru'
+ document.title=en?'Ant • Topology Lab':'Муравей • Лаборатория топологии'
+ menu.setAttribute('aria-label',en?'Surface':'Поверхность')
+ get('#lang').setAttribute('aria-label',en?'Переключить на русский':'Switch to English')
+ get('#lang').innerHTML=en?'<b>EN</b> / RU':'<b>RU</b> / EN'
+ for(const [el,english,russian] of translations)el.textContent=en?english:russian
+ quizText()
+}
+get('#lang').onclick=()=>{
+ en=!en;language()
+ try{localStorage.setItem('topology.language',en?'en':'ru')}catch{}
+}
+let landscape=4598
+function newWorld(){
+ landscape=Math.floor(Math.random()*4294967296)
+ guessing=true;solved=false;menu.hidden=true;get('strong').hidden=leave.hidden=false
+ mode=Math.floor(Math.random()*menu.length)
+ answers.replaceChildren();answers.hidden=false;answers.style.display='grid'
+ next.hidden=true
+ Array.from(menu.options).forEach((o,i)=>{
+ let btn=document.createElement('button');btn.textContent=o.text
+ btn.onclick=()=>{
+ solved=true;rounds++;correct=i===mode;if(correct)score++
+ answers.style.display='none';next.hidden=false;quizText()
+ };answers.append(btn)})
+ reset();quizText()
+}
+quiz.onclick=()=>{if(!guessing)newWorld();else{down={};pointer=null;dialog.showModal()}}
+back.onclick=()=>dialog.close()
+next.onclick=()=>{dialog.close();newWorld()}
+leave.onclick=()=>{guessing=false;landscape=4598;menu.hidden=false;get('strong').hidden=leave.hidden=true;reset();quizText()}
+function reset(){if(!guessing)mode=menu.selectedIndex;if(mode>=5)buildGarden(guessing?landscape:281);pose=origin();down={};x=y=distance=angle=0;clearMarks();menu.blur()}
+menu.onchange=home.onclick=reset
+clearAll.onclick=clearMarks
+flag.onclick=()=>marks.push(mode>=5?pose:[x,y,marks.length+1])
+function toggle(){trail.classList.toggle('active',thread);trail.setAttribute('aria-pressed',thread);last=null}
+toggle();trail.onclick=()=>{thread=!thread;toggle()}
+onkeydown=e=>{if(e.target===menu||credits.open)return;down[e.code]=true}
+onkeyup=e=>delete down[e.code]
+onblur=()=>{down={};pointer=null}
+canvas.onpointerdown=e=>{menu.blur();canvas.setPointerCapture(e.pointerId);pointer=e}
+canvas.onpointermove=e=>{if(pointer)pointer=e}
+canvas.onlostpointercapture=()=>pointer=null
+function move(dt){
+ if(dialog.open||credits.open)return
+ let u=+!!(down.KeyD||down.ArrowRight)-!!(down.KeyA||down.ArrowLeft),v=+!!(down.KeyS||down.ArrowDown)-!!(down.KeyW||down.ArrowUp)
+ if(pointer){u=pointer.clientX-w/2;v=pointer.clientY-h/2;if(Math.hypot(u,v)<12)return}
+ let n=Math.hypot(u,v);if(!n)return
+ let a=x,b=y,s=dt*245/n;if(mode>=5){
+ let old=pose;pose=travel(old,u*s,v*s);distance+=dt*245;angle=Math.atan2(u,-v)
+ if(thread&&dt)lines.push([old[0],pose[0]])
+ return
+ }
+ x+=u*s;y+=v*s
+ if(mode===3)y=Math.max(-H/2,Math.min(H/2,y))
+ distance+=Math.hypot(x-a,y-b);angle=Math.atan2(u,-v)
+ if(thread){
+ if(!last)last=[a,b]
+ if(Math.hypot(x-last[0],y-last[1])>=7){lines.push([...last,x,y]);last=[x,y]}
+ }
+}
+function oval(a,b,r,t,color,rot=0){c.beginPath();c.ellipse(a,b,r,t,rot,0,7);c.fillStyle=color;c.fill()}
+function line(a,b,i,j,color,size){c.strokeStyle=color;c.lineWidth=size;c.beginPath();c.moveTo(a,b);c.lineTo(i,j);c.stroke()}
+function label(s,a,b,size,color){c.fillStyle=color;c.font='bold '+size+'px system-ui';c.textAlign='center';c.fillText(s,a,b)}
+function banner(num){
+ oval(7,2,19,6,'#38572c44');line(0,0,0,-66,ink,5);oval(0,-68,5,5,'#fff2bb')
+ c.fillStyle=num?'#235997':'#bd4832';c.fillRect(2,-63,46,30);label(num||'R',24,-40,21,'white')
+}
+function tree(){
+ oval(12,21,76,53,'#395e3940');oval(0,0,72,65,'#386849')
+ for(let [i,j,r] of [[-36,10,35],[27,16,40],[42,-20,32],[-25,-31,39],[3,-12,39]]){
+ oval(i,j,r,r,'#478557');oval(i-3,j-8,r-2,r-5,'#609e59');oval(i-8,j-17,r*.7,r*.48,'#83b958',-.4)
+ oval(i-13,j-20,8,4,'#abd165',-.5);oval(i+15,j+5,6,6,'#e7693f');oval(i+14,j+3,2,2,'#ffd991')
+ }}
+function pool(){
+ for(let [r,col] of [[12,'#8eb971'],[6,'#e4d59a'],[0,'#468e89'],[-6,'#68babb']]){
+ oval(-22,0,98+r,59+r,col,-.32);oval(54,5,60+r,49+r,col,.4)}
+ for(let i=-1;i<2;i++)line(i*45-14,i*10,i*45+10,i*10,'#bde6d7',3)
+ for(let i of [0,1,2])oval(-76+i*17,9+i*10,13,9,'#469261')
+ oval(-62,13,7,6,'#ffded8')
+}
+function rock(){
+ for(let [a,b,r] of [[0,0,27],[29,14,15],[-21,26,9]]){
+ oval(a+3,b+6,r+3,r*.8,'#51634255');oval(a,b,r,r*.85,'#787f72');oval(a-2,b-5,r*.92,r*.67,'#a7ac9a');oval(a-6,b-10,r*.56,r*.32,'#d0d0b8')}
+}
+function ant(){
+ c.save();c.rotate(angle);oval(2,4,14,25,'#253f3044')
+ for(let k of [-1,1]){
+ for(let i=-1;i<=1;i++){let b=i*10+Math.sin(distance/5+i*3)*k*4
+ line(0,i*6,k*14,b,ink,3);line(k*14,b,k*19,b+i*6+3,ink,3)}
+ line(k*4,-16,k*12,-29,ink,2);oval(k*12,-29,2,2,ink)}
+ oval(0,13,11,14,ink);oval(-3,10,5,6,'#544342');oval(0,-2,8,9,ink)
+ oval(0,-15,11,10,ink)
+ for(let k of [-1,1]){oval(k*5,-19,3,4,'white');oval(k*5,-20,1.8,2,ink);oval(k*14,0,4,4,k<0?'#ed4934':'#2572c4')}
+ c.restore()
+}
+// Each 400-unit patch is generated in the same frame as its original.
+const mod=(a,b)=>((a%b)+b)%b
+function patch(i,j){
+ let m=mode?mod(i+3,6)-3:i,f=mode>=3&&mod((i-m)/6,2)?-1:1
+ let n=f<0?-j-1:j
+ if(mode===2||mode===4)n=mod(n+2,4)-2
+ let seed=(Math.imul(m,73856093)^Math.imul(n,19349663)^landscape)>>>0
+ function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
+ c.save();c.translate(i*400,(j+(f<0?1:0))*400);c.scale(1,f)
+ for(let k=0;k<16;k++)oval(rand()*400,rand()*400,20+rand()*65,16+rand()*29,k%2?'#f4ec7822':'#659e5420',rand()*3)
+ for(let k=0;k<150;k++){
+ let a=rand()*400,b=rand()*400
+ if(k<28){line(a,b,a-3,b-5,'#65984b88',2);line(a,b,a+4,b-6,'#65984b88',2)}
+ else oval(a,b,rand()*3+1,1.6,k%2?'#ebf3ab99':'#779e5366')}
+ for(let k=0;k<4;k++){
+ let a=rand()*400,b=rand()*400
+ for(let l=0;l<4;l++){
+ let p=a+rand()*43,q=b+rand()*34
+ oval(p+1,q+3,6,5,'#56874a66')
+ for(let r=0;r<6;r++)oval(p+4*Math.cos(r*1.047),q+4*Math.sin(r*1.047),3,3,k%2?'#fffce4':'#ffe679')
+ oval(p,q,2.7,2.7,'#ec952b')}}
+ c.translate(155+rand()*90,130+rand()*140)
+ if(guessing)[rock,tree,tree,pool,rock][Math.floor(rand()*5)]()
+ else if(m===0&&n===-1)pool()
+ else if(m===-1&&n===-1)tree()
+ else if(m===0&&n===0)rock()
+ else [rock,tree,tree,pool,rock][Math.floor(rand()*5)]()
+ c.restore()
+}
+// Deck transformations act on both endpoints of each short thread segment.
+function copies(a,b,paint){
+ let i=mode?Math.round((x-a)/W):0,f=mode>=3&&mod(i,2)?-1:1
+ let u=a+i*W,v=f*b
+ if(mode===2||mode===4)v+=H*Math.round((y-v)/H)
+ if(Math.abs(u-x)<w/z/2+90&&Math.abs(v-y)<h/z/2+90)paint(u,v,f)
+}
+// RP² is the unit sphere modulo p ~ -p, scaled to radius R.
+// Rotate the position and both camera axes in the great-circle plane.
+const R=920,origin=()=>[[0,0,1],[1,0,0],[0,1,0]]
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+function travel([p,e,f],u,v){
+ let d=Math.hypot(u,v);if(!d)return [p,e,f]
+ let t=e.map((a,i)=>(a*u+f[i]*v)/d),cs=Math.cos(d/R),sn=Math.sin(d/R)
+ let delta=t.map((a,i)=>a*(cs-1)-p[i]*sn)
+ return [p.map((a,i)=>cs*a+sn*t[i]),e.map((a,i)=>a+delta[i]*u/d),f.map((a,i)=>a+delta[i]*v/d)]
+}
+const garden=[]
+function buildGarden(seed){
+ garden.length=0
+function random(){seed=seed*16807%2147483647;return seed/2147483647}
+// Cover both hemispheres independently on S². RP² needs only one.
+for(let side of mode===6?[1,-1]:[1]){
+ const local=(u,v)=>travel(origin(),u,v).map(([a,b,c])=>[a,side*b,side*c])
+ for(let i=0;i<5300;i++){
+ let phi=random()*6.2831853,d=R*Math.acos(random())
+ let frame=local(d*Math.cos(phi),d*Math.sin(phi))
+ let type=i<500?0:i<5180?1:2
+ garden.push([frame,type,i%2])
+}
+for(let j=0;j<4;j++){
+ let count=[4,9,15,20][j]
+ for(let i=0;i<count;i++){
+ let a=(i+(guessing?random()*.6+.2:.5))*2*Math.PI/count,d=300+j*310
+ garden.push([local(d*Math.cos(a),d*Math.sin(a)),3,guessing?Math.floor(random()*3):(i+j+1-side)%3])}}
+}
+}
+const startFlag=travel(origin(),-98,12)
+// Logarithmic map at the observer. Its differential orients each sprite.
+function project(p,k){
+ let [o,e,f]=pose,a=k*dot(p,e),b=k*dot(p,f),g=k*dot(p,o)
+ let r=Math.sqrt(a*a+b*b),d=R*Math.atan2(r,g)
+ if(d>Math.hypot(w,h)/(2*z)+220)return
+ let scale=r?d/r:R
+ return [a*scale,b*scale,g,r,scale/R]
+}
+function sprite([p,u,v],type,id){
+ for(let k of lifts()){
+ let point=project(p,k);if(!point)continue
+ let [a,b,g,r,m]=point
+ if(Math.abs(a)>w/(2*z)+220||Math.abs(b)>h/(2*z)+220)continue
+ if(type===1){oval(a,b,2.4,1.7,id?'#ebf3ab99':'#779e5366');continue}
+ if(type===0){oval(a,b,57,31,id?'#f4ec7822':'#659e5420');continue}
+ let [o,e,f]=pose
+ function axis(t){
+ let q=r>1e-7?(m*g-1)*k*dot(t,o)/(r*r*m*R):0
+ return [m*k*dot(t,e)+a*q,m*k*dot(t,f)+b*q]}
+ c.save();c.transform(...axis(u),...axis(v),a,b)
+ if(type===4)banner(id)
+ else if(type===3)[rock,tree,pool][id]()
+ else for(let j=0;j<4;j++){
+ let l=j*12,h=12*Math.sin(j*4)
+ for(let i=0;i<6;i++)oval(l+4*Math.cos(i*1.047),h+4*Math.sin(i*1.047),3,3,id?'#fffce4':'#ffe679')
+ oval(l,h,2.7,2.7,'#ec952b')}
+ c.restore()
+ }}
+const single=[1],paired=[1,-1]
+function lifts(){return mode===6?single:paired}
+function drawRoundSurface(){
+ for(let item of garden)sprite(...item)
+ c.beginPath()
+ for(let [a,b] of lines)for(let k of lifts()){
+ let p=project(a,k);if(!p)continue
+ let q=project(b,k);if(q){c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1])}}
+ c.strokeStyle='#c13a55';c.lineWidth=4;c.stroke()
+ sprite(startFlag,4,0);marks.forEach((frame,i)=>sprite(frame,4,i+1))
+}
+function draw(){
+ c.fillStyle='#b2d588';c.fillRect(0,0,w,h);c.lineCap='round'
+ c.save();c.translate(w/2,h/2);c.scale(z,z);c.translate(-x,-y)
+ if(mode>=5)drawRoundSurface();else{
+ let l=x-w/z/2,t=y-h/z/2
+ for(let i=Math.floor((l-120)/400);i<=(x+w/z/2+120)/400;i++)
+ for(let j=Math.floor((t-120)/400);j<=(y+h/z/2+120)/400;j++)
+ if(mode!==3||j>=-2&&j<2)patch(i,j)
+ if(mode===3)for(let k of [-1,1]){
+ c.fillStyle='#427975';c.fillRect(l-1,k*800,w/z+2,k*900);line(l,k*800,l+w/z,k*800,'#f5dea2',7)}
+ c.beginPath()
+ for(let [a,b,p,q] of lines)copies(a,b,(u,v,f)=>{c.moveTo(u,v);c.lineTo(u+p-a,v+f*(q-b))})
+ c.strokeStyle='#c13a55';c.lineWidth=4;c.stroke()
+ for(let [a,b,num] of [[-98,12,0],...marks])copies(a,b,(u,v,f)=>{c.save();c.translate(u,v);c.scale(1,f);banner(num);c.restore()})
+ }
+ c.translate(x,y);ant();c.restore()
+ let s=(distance/100).toFixed(1);s=en?s+' m':s.replace('.',',')+' м';if(meter.textContent!==s)meter.textContent=s
+}
+reset();language();let prev=0,previousView=''
+function frame(now){move(Math.min(.05,(now-prev)/1000));prev=now;let view=[en,guessing,landscape,distance,x,y,angle,mode,w,h,devicePixelRatio,marks.length,lines.length].join();if(view!==previousView){draw();previousView=view}requestAnimationFrame(frame)}
+requestAnimationFrame(frame)
+</script></html>
